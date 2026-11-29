@@ -1,0 +1,90 @@
+# Release Evidence Copilot — Codegeist 2026 (Software Teams)
+# STATUS: DEPLOYED + INSTALLED 2026-11-26 (development env, v2.0.0) on
+# https://muse-team-drn8e8xm.atlassian.net (Jira + Confluence, Up-to-date).
+# Skeleton v0.3. Fixes on the way: TWG PR scope is read:graph:pull-request:external
+# (not bitbucket); every rovo action input needs a description; frontend bundle
+# needs @forge/bridge + buffer packages installed.
+# Forge CLI >= 15, Node >= 22.23.4. Teamwork Graph is in Preview (Oct 2026):
+# per-object scopes only (read:graph:issue:jira etc.); raw Cypher is refused,
+# use curated GraphQL queries via api.asUser().requestTeamworkGraph() from
+# @forge/api (see src/twg.js). npm install needs --ignore-scripts (keytar
+# native build fails); forge lint needs FORGE_DISABLE_ANALYTICS=1,
+# FORGE_NON_INTERACTIVE=true and a writable XDG_CONFIG_HOME, plus login.
+modules:
+  jira:issuePanel:
+    - key: release-evidence-panel
+      title: Release Evidence
+      resource: panel
+      resolver:
+        function: panel-resolver
+      render: native
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:agent:
+    - key: release-evidence-agent
+      name: "Release Evidence Copilot"
+      description: >
+        Evidence-based release-readiness verdicts for a Jira issue: pulls linked
+        PRs, docs and discussions via Teamwork Graph and lists what is missing
+        before you ship.
+      prompt: resource:agent-prompt;prompt.md
+      conversationStarters:
+        - Is this issue ready to release?
+        - What evidence is missing before release?
+        - Draft release notes from the linked work
+      actions:
+        - fetch-issue-evidence
+        - draft-release-notes
+  rovo:mcp:
+    - key: release-evidence-mcp
+      name: Release Evidence MCP
+      tools:
+        - fetch-issue-evidence
+  action:
+    - key: fetch-issue-evidence
+      name: Fetch release evidence
+      function: evidence-resolver
+      actionVerb: GET
+      description: >
+        Fetches a Jira issue plus its linked PRs, Confluence pages and related
+        issues via Teamwork Graph, and returns a readiness verdict with missing
+        items.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: e.g. PROJ-123
+    - key: draft-release-notes
+      name: Draft release notes
+      function: evidence-resolver
+      actionVerb: GET
+      description: Drafts release notes from the issue and its linked evidence.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: e.g. PROJ-123
+  function:
+    - key: panel-resolver
+      handler: index.panelHandler
+    - key: evidence-resolver
+      handler: index.evidenceHandler
+app:
+  runtime:
+    name: nodejs24.x
+  id: ari:cloud:ecosystem::app/fa794c4a-0af1-4b71-862e-21992f706adb
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - read:confluence-content.summary
+    - read:graph:issue:jira
+    - read:graph:page:confluence
+    - read:graph:pull-request:external
+    - read:graph:team:atlassian
+resources:
+  - key: panel
+    path: src/frontend/index.jsx
+  - key: agent-prompt
+    path: prompts
